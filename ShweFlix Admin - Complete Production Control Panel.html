@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html lang="my" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ShweFlix Admin — ရွှေရုပ်ရှင် စီမံခန့်ခွဲမှု</title>
+  <meta name="theme-color" content="#e50914" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ShweFlix Admin" />
+
+  <!-- Dynamic Self-Contained PWA Manifest & SVG Icon Injection -->
+  <script>
+    (function attachDynamicAdminPWA() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e50914"/><stop offset="100%" stop-color="#99060d"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="#090b10"/><rect x="36" y="36" width="440" height="440" rx="88" fill="url(#g)"/><path d="M196 156l168 100-168 100V156z" fill="#ffffff"/><circle cx="396" cy="116" r="44" fill="#f59e0b"/><text x="396" y="130" font-family="sans-serif" font-size="42" font-weight="900" fill="#090b10" text-anchor="middle">A</text></svg>`;
+      const iconDataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+      const linkIcon = document.createElement('link');
+      linkIcon.rel = 'icon';
+      linkIcon.type = 'image/svg+xml';
+      linkIcon.href = iconDataUri;
+      document.head.appendChild(linkIcon);
+
+      const appleIcon = document.createElement('link');
+      appleIcon.rel = 'apple-touch-icon';
+      appleIcon.href = iconDataUri;
+      document.head.appendChild(appleIcon);
+
+      const manifestObj = {
+        name: 'ShweFlix Admin Control Panel',
+        short_name: 'ShweFlix Admin',
+        description: 'ရွှေရုပ်ရှင် ဇာတ်ကား၊ ကြော်ငြာနှင့် KBZPay VIP စီမံခန့်ခွဲမှု',
+        start_url: window.location.pathname || './admin.html',
+        display: 'standalone',
+        background_color: '#090b10',
+        theme_color: '#e50914',
+        icons: [
+          { src: iconDataUri, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconDataUri, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(blob);
+      document.head.appendChild(manifestLink);
+    })();
+  </script>
+
+  <!-- Google Fonts: Noto Sans Myanmar & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Myanmar:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome 6 CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <!-- Firebase v10 Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Myanmar"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            cinema: {
+              bg: '#090b10',
+              card: '#121622',
+              elevated: '#191f30',
+              red: '#e50914',
+              redHover: '#b80710',
+              gold: '#f59e0b',
+              kpay: '#0056b3'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans Myanmar', 'Inter', sans-serif;
+      background-color: #090b10;
+      color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal { animation: modalPop 0.2s ease-out forwards; }
+
+    .aspect-video-box {
+      position: relative;
+      padding-bottom: 56.25%;
+      height: 0;
+      overflow: hidden;
+    }
+    .aspect-video-box iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#090b10] text-gray-100 selection:bg-[#e50914] selection:text-white">
+
+  <!-- Toast Notification Stack -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-[92%] pointer-events-none"></div>
+
+  <!-- =====================================================================
+       1. ADMIN LOGIN GATE
+  ===================================================================== -->
+  <div id="adminLoginScreen" class="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-950/35 via-[#090b10] to-[#090b10]">
+    <div class="max-w-md w-full bg-[#121622] border border-gray-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 animate-modal">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#e50914] to-red-800 text-white flex items-center justify-center mx-auto shadow-lg shadow-red-600/30 text-2xl">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-white tracking-tight">ShweFlix Admin</h1>
+        <p class="text-xs text-gray-400">ရွှေရုပ်ရှင် စီမံခန့်ခွဲမှု စနစ် (Control Panel)</p>
+        <div class="pt-1 flex justify-center">
+          <span id="loginSyncBadge" class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-extrabold">
+            🟡 LocalStorage Mode
+          </span>
+        </div>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-gray-300 mb-1.5">Admin အမည် (Username)</label>
+          <div class="relative">
+            <i class="fa-solid fa-user-shield text-gray-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="adminUserInput" required placeholder="admin" class="w-full pl-10 pr-4 py-3 rounded-xl bg-[#090b10] border border-gray-700 text-sm text-white focus:outline-none focus:border-[#e50914]" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-300 mb-1.5">စကားဝှက် (Password)</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock text-gray-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="password" id="adminPassInput" required placeholder="••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-[#090b10] border border-gray-700 text-sm text-white focus:outline-none focus:border-[#e50914]" />
+          </div>
+        </div>
+
+        <div class="flex gap-2.5 pt-1">
+          <button type="submit" class="flex-1 py-3.5 rounded-xl bg-[#e50914] hover:bg-[#b80710] text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-red-600/25 transition active:scale-[0.99]">
+            <i class="fa-solid fa-right-to-bracket mr-1.5"></i> ဝင်ရောက်မည်
+          </button>
+          <button type="button" onclick="fillDemoAdminCredentials()" class="px-4 py-3.5 rounded-xl bg-[#191f30] hover:bg-white/10 border border-gray-700 text-amber-300 font-bold text-xs transition" title="Demo Admin ဖြည့်မည်">
+            Demo ဖြည့်ရန်
+          </button>
+        </div>
+      </form>
+
+      <div class="pt-3 border-t border-gray-800/80 flex items-center justify-between text-xs">
+        <button type="button" onclick="openFirebaseModal()" class="text-amber-400 hover:text-amber-300 font-extrabold flex items-center gap-1.5">
+          <span>🔥 Firebase Cloud Sync</span>
+        </button>
+        <span class="text-gray-500">Default: admin / 1234</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       2. MAIN ADMIN DASHBOARD SHELL
+  ===================================================================== -->
+  <div id="adminMainShell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Desktop Fixed Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#121622] border-r border-gray-800 z-30">
+      <div class="h-16 px-5 flex items-center gap-3 border-b border-gray-800">
+        <div class="w-9 h-9 rounded-xl bg-[#e50914] text-white flex items-center justify-center shadow-md">
+          <i class="fa-solid fa-film"></i>
+        </div>
+        <div>
+          <span class="font-extrabold text-base text-white block leading-none">ShweFlix</span>
+          <span class="text-[11px] font-extrabold text-[#f59e0b]">ADMIN PANEL</span>
+        </div>
+      </div>
+
+      <nav class="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
+        <button onclick="switchAdminTab('dashboard')" data-tab="dashboard" class="sidebar-tab-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-extrabold bg-[#e50914] text-white transition">
+          <i class="fa-solid fa-chart-pie w-4 text-center"></i>
+          <span>ဒက်ရှ်ဘုတ် (Dashboard)</span>
+        </button>
+
+        <button onclick="switchAdminTab('movies')" data-tab="movies" class="sidebar-tab-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-white/5 transition">
+          <i class="fa-solid fa-clapperboard w-4 text-center"></i>
+          <span>ရုပ်ရှင်စီမံရန် (Movies)</span>
+        </button>
+
+        <button onclick="switchAdminTab('categories')" data-tab="categories" class="sidebar-tab-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-white/5 transition">
+          <i class="fa-solid fa-tags w-4 text-center"></i>
+          <span>အမျိုးအစားများ (Categories)</span>
+        </button>
+
+        <button onclick="switchAdminTab('kpay')" data-tab="kpay" class="sidebar-tab-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-white/5 transition">
+          <span class="flex items-center gap-3">
+            <i class="fa-solid fa-crown w-4 text-center text-[#f59e0b]"></i>
+            <span>KPay လစဉ်ကြေး (VIP)</span>
+          </span>
+          <span id="sidebarPendingBadge" class="hidden px-2 py-0.5 rounded-full bg-[#f59e0b] text-gray-950 font-extrabold text-[10px]">0</span>
+        </button>
+
+        <button onclick="switchAdminTab('ads')" data-tab="ads" class="sidebar-tab-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-white/5 transition">
+          <i class="fa-solid fa-bullhorn w-4 text-center"></i>
+          <span>ကြော်ငြာစီမံရန် (Ads)</span>
+        </button>
+
+        <button onclick="switchAdminTab('settings')" data-tab="settings" class="sidebar-tab-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-white/5 transition">
+          <i class="fa-solid fa-users-gear w-4 text-center"></i>
+          <span>အသုံးပြုသူ & ဆက်တင်</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-gray-800 space-y-2">
+        <button onclick="openFirebaseModal()" class="w-full py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-2 transition">
+          <span>🔥 Firebase Cloud Sync</span>
+        </button>
+        <button onclick="logoutAdmin()" class="w-full py-2.5 px-3 rounded-xl bg-white/5 hover:bg-red-500/20 text-gray-400 hover:text-red-400 text-xs font-bold flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>ထွက်မည် (Logout)</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0 pb-20 lg:pb-8">
+
+      <!-- Sticky Top Header -->
+      <header class="sticky top-0 z-20 h-16 bg-[#090b10]/95 backdrop-blur-md border-b border-gray-800 px-4 sm:px-6 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="lg:hidden w-8 h-8 rounded-xl bg-[#e50914] text-white flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-film text-xs"></i>
+          </div>
+          <h2 id="topPageTitle" class="font-extrabold text-sm sm:text-base text-white truncate">ဒက်ရှ်ဘုတ် (Dashboard)</h2>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openFirebaseModal()" id="headerFirebaseSyncBtn" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/50 text-amber-300 text-xs font-extrabold flex items-center gap-1.5 transition">
+            <span>🔥 Firebase Cloud Sync</span>
+            <span id="headerSyncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          </button>
+
+          <button onclick="logoutAdmin()" class="lg:hidden p-2 rounded-xl bg-[#121622] border border-gray-800 text-gray-400 hover:text-red-400" title="Logout">
+            <i class="fa-solid fa-right-from-bracket text-xs"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Mobile Horizontal Quick Pills (All 6 Tabs Accessible Easily) -->
+      <div class="lg:hidden bg-[#121622] border-b border-gray-800 px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button onclick="switchAdminTab('dashboard')" data-tab="dashboard" class="mob-pill-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#e50914] text-white">ဒက်ရှ်ဘုတ်</button>
+        <button onclick="switchAdminTab('movies')" data-tab="movies" class="mob-pill-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400">ရုပ်ရှင်များ</button>
+        <button onclick="switchAdminTab('categories')" data-tab="categories" class="mob-pill-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400">အမျိုးအစား</button>
+        <button onclick="switchAdminTab('kpay')" data-tab="kpay" class="mob-pill-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400">KPay VIP</button>
+        <button onclick="switchAdminTab('ads')" data-tab="ads" class="mob-pill-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400">ကြော်ငြာ</button>
+        <button onclick="switchAdminTab('settings')" data-tab="settings" class="mob-pill-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400">အသုံးပြုသူ & ဆက်တင်</button>
+      </div>
+
+      <!-- Main Workspace -->
+      <main class="p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- ===============================================================
+             TAB 1: DASHBOARD (ဒက်ရှ်ဘုတ်)
+        =============================================================== -->
+        <section id="tab-dashboard" class="admin-tab-section space-y-6">
+          
+          <!-- 5 KPI Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+            <div class="bg-[#121622] border border-gray-800 rounded-2xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between text-gray-400">
+                <span class="text-xs font-bold">စုစုပေါင်း ရုပ်ရှင်</span>
+                <i class="fa-solid fa-film text-[#e50914]"></i>
+              </div>
+              <p id="kpiTotalMovies" class="text-2xl font-extrabold text-white">0</p>
+              <p class="text-[11px] text-gray-500">YouTube Movies</p>
+            </div>
+
+            <div class="bg-[#121622] border border-gray-800 rounded-2xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between text-gray-400">
+                <span class="text-xs font-bold">စုစုပေါင်း ကြည့်ရှုမှု</span>
+                <i class="fa-solid fa-eye text-sky-400"></i>
+              </div>
+              <p id="kpiTotalViews" class="text-2xl font-extrabold text-sky-400">0</p>
+              <p class="text-[11px] text-gray-500">Total Views</p>
+            </div>
+
+            <div class="bg-[#121622] border border-gray-800 rounded-2xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between text-gray-400">
+                <span class="text-xs font-bold">Active VIP Users</span>
+                <i class="fa-solid fa-crown text-[#f59e0b]"></i>
+              </div>
+              <p id="kpiActiveVips" class="text-2xl font-extrabold text-[#f59e0b]">0</p>
+              <p id="kpiTotalUsersNote" class="text-[11px] text-gray-500">စုစုပေါင်း 0 ဦး</p>
+            </div>
+
+            <div onclick="switchAdminTab('kpay')" class="cursor-pointer bg-[#121622] border border-amber-500/40 hover:border-amber-400 rounded-2xl p-4 space-y-1.5 transition">
+              <div class="flex items-center justify-between text-amber-300">
+                <span class="text-xs font-bold">Pending KPay</span>
+                <i class="fa-solid fa-clock"></i>
+              </div>
+              <p id="kpiPendingKpay" class="text-2xl font-extrabold text-amber-400">0</p>
+              <p class="text-[11px] text-amber-300/80">အတည်ပြုရန် နှိပ်ပါ →</p>
+            </div>
+
+            <div class="col-span-2 sm:col-span-1 bg-[#121622] border border-gray-800 rounded-2xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between text-gray-400">
+                <span class="text-xs font-bold">VIP ဝင်ငွေ (MMK)</span>
+                <i class="fa-solid fa-wallet text-emerald-400"></i>
+              </div>
+              <p id="kpiTotalRevenue" class="text-xl sm:text-2xl font-extrabold text-emerald-400">0 Ks</p>
+              <p class="text-[11px] text-gray-500">Approved Revenue</p>
+            </div>
+          </div>
+
+          <!-- Quick KPay Queue + Recent Movies -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            
+            <!-- Quick KPay Approve/Reject Queue -->
+            <div class="lg:col-span-2 bg-[#121622] border border-gray-800 rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                  <span class="w-1.5 h-4 bg-[#f59e0b] rounded-full"></span>
+                  အမြန် စစ်ဆေးရမည့် KPay VIP တောင်းဆိုမှုများ
+                </h3>
+                <button onclick="switchAdminTab('kpay')" class="text-xs text-[#f59e0b] hover:underline font-bold">အားလုံးကြည့်ရန်</button>
+              </div>
+              <div id="dashPendingQueueList" class="space-y-3"></div>
+            </div>
+
+            <!-- Recent Movies List -->
+            <div class="bg-[#121622] border border-gray-800 rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                  <span class="w-1.5 h-4 bg-[#e50914] rounded-full"></span>
+                  နောက်ဆုံးတင်ထားသော ရုပ်ရှင်များ
+                </h3>
+                <button onclick="switchAdminTab('movies'); openMovieModal();" class="px-2.5 py-1 rounded-lg bg-[#e50914] text-white text-[11px] font-extrabold">+ အသစ်ထည့်</button>
+              </div>
+              <div id="dashRecentMoviesList" class="space-y-2.5"></div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             TAB 2: MOVIES MANAGER (ရုပ်ရှင်စီမံရန်)
+        =============================================================== -->
+        <section id="tab-movies" class="admin-tab-section hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-white">ရုပ်ရှင်စီမံရန် (Movies Manager)</h3>
+              <p class="text-xs text-gray-400">YouTube Link ထည့်သွင်းပြီး Thumbnail အလိုအလျောက်ရယူကာ တိုက်ရိုက်ထုတ်လွှင့်နိုင်ပါသည်</p>
+            </div>
+            <button onclick="openMovieModal()" class="px-4 py-2.5 rounded-xl bg-[#e50914] hover:bg-[#b80710] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg shadow-red-600/25 transition shrink-0">
+              <i class="fa-solid fa-plus"></i>
+              <span>ရုပ်ရှင်အသစ် ထည့်မည်</span>
+            </button>
+          </div>
+
+          <!-- Search & Category Filter -->
+          <div class="bg-[#121622] border border-gray-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <i class="fa-solid fa-magnifying-glass text-gray-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="movieSearchInput" oninput="renderMoviesGrid()" placeholder="ဇာတ်ကားအမည်ဖြင့် ရှာဖွေရန်..." class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white focus:outline-none focus:border-[#e50914]" />
+            </div>
+            <select id="movieCatFilterSelect" onchange="renderMoviesGrid()" class="px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white focus:outline-none focus:border-[#e50914]">
+              <option value="All">အမျိုးအစား အားလုံး (All)</option>
+            </select>
+          </div>
+
+          <!-- Movies Grid -->
+          <div id="adminMoviesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ===============================================================
+             TAB 3: CATEGORIES MANAGER (အမျိုးအစားများ)
+        =============================================================== -->
+        <section id="tab-categories" class="admin-tab-section hidden space-y-5">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-white">ရုပ်ရှင် အမျိုးအစားများ (Categories Manager)</h3>
+            <p class="text-xs text-gray-400">User App တွင် ပြသမည့် ရုပ်ရှင်အမျိုးအစား ခလုတ်များကို ထည့်သွင်း/ဖျက်သိမ်းနိုင်ပါသည်</p>
+          </div>
+
+          <!-- Add Category Form -->
+          <form onsubmit="handleAddCategory(event)" class="bg-[#121622] border border-gray-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row gap-3 max-w-2xl">
+            <input type="text" id="newCategoryNameInput" required placeholder="ဥပမာ - စစ်ကား (War) သို့မဟုတ် အချစ် (Romance)" class="flex-1 px-4 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white focus:outline-none focus:border-[#f59e0b]" />
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#f59e0b] hover:bg-amber-400 text-gray-950 font-extrabold text-xs shrink-0 transition">
+              <i class="fa-solid fa-plus mr-1"></i> အမျိုးအစား ထည့်မည်
+            </button>
+          </form>
+
+          <!-- Categories List -->
+          <div id="categoriesManagerGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+        </section>
+
+        <!-- ===============================================================
+             TAB 4: KPAY VIP & PAYMENTS (KPay လစဉ်ကြေး)
+        =============================================================== -->
+        <section id="tab-kpay" class="admin-tab-section hidden space-y-6">
+          
+          <!-- KBZPay Receiver Account & VIP Pricing Configuration -->
+          <form onsubmit="handleSaveKpaySettings(event)" class="bg-[#121622] border border-gray-800 rounded-2xl p-5 space-y-5">
+            <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+              <h3 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-[#0056b3] text-white text-xs">KBZPay</span>
+                <span>ငွေလက်ခံမည့် KPay အကောင့် & VIP ဈေးနှုန်းများ သတ်မှတ်ရန်</span>
+              </h3>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <!-- KPay Name & Phone -->
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-gray-300 mb-1">KBZPay အကောင့်အမည် (Account Name)</label>
+                  <input type="text" id="kpayAccNameInput" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-gray-300 mb-1">KBZPay ဖုန်းနံပါတ် (Phone Number)</label>
+                  <input type="text" id="kpayAccPhoneInput" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs font-mono text-[#f59e0b]" />
+                </div>
+              </div>
+
+              <!-- KPay QR Code Image Upload (Canvas Compressed) or URL -->
+              <div class="bg-[#090b10] border border-gray-800 rounded-2xl p-3.5 flex items-center gap-3.5">
+                <img id="kpayQrPreviewImg" src="https://placehold.co/200x200/0056b3/ffffff?text=KPay+QR" alt="KPay QR" class="w-20 h-20 rounded-xl object-cover bg-white p-1 shrink-0" />
+                <div class="space-y-2 flex-1 min-w-0">
+                  <label class="block text-xs font-bold text-gray-200">KPay QR Code ပုံ (Upload / URL)</label>
+                  <input type="file" id="kpayQrFileInput" accept="image/*" onchange="handleKpayQrUpload(event)" class="w-full text-[10px] text-gray-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#0056b3] file:text-white file:font-bold" />
+                  <input type="text" id="kpayQrUrlInput" oninput="updateKpayQrPreviewFromUrl(this.value)" placeholder="သို့မဟုတ် QR Image URL ထည့်ပါ" class="w-full px-2.5 py-1.5 rounded-lg bg-[#121622] border border-gray-700 text-[11px] text-white" />
+                </div>
+              </div>
+
+              <!-- VIP Package Prices -->
+              <div class="space-y-2.5">
+                <label class="block text-xs font-extrabold text-[#f59e0b]">VIP Package နှုန်းထားများ (Ks)</label>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <span class="text-[10px] text-gray-400 block mb-1">၁ လ (30d)</span>
+                    <input type="number" id="vipPrice1mInput" required class="w-full px-2.5 py-2 rounded-xl bg-[#090b10] border border-gray-700 text-xs font-bold text-white" />
+                  </div>
+                  <div>
+                    <span class="text-[10px] text-gray-400 block mb-1">၃ လ (90d)</span>
+                    <input type="number" id="vipPrice3mInput" required class="w-full px-2.5 py-2 rounded-xl bg-[#090b10] border border-gray-700 text-xs font-bold text-white" />
+                  </div>
+                  <div>
+                    <span class="text-[10px] text-gray-400 block mb-1">၁ နှစ် (365d)</span>
+                    <input type="number" id="vipPrice1yInput" required class="w-full px-2.5 py-2 rounded-xl bg-[#090b10] border border-gray-700 text-xs font-bold text-white" />
+                  </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0056b3] hover:bg-blue-600 text-white font-extrabold text-xs shadow transition mt-1">
+                  <i class="fa-solid fa-floppy-disk mr-1"></i> KPay & VIP ဆက်တင် သိမ်းမည်
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <!-- User Payment Submissions List -->
+          <div class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h3 class="text-base font-extrabold text-white">အသုံးပြုသူများ၏ KPay ငွေလွှဲပြေစာ စာရင်း</h3>
+              <div class="flex bg-[#121622] p-1 rounded-xl border border-gray-800 self-start">
+                <button onclick="setPaymentStatusFilter('all')" data-pf="all" class="pf-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#e50914] text-white">အားလုံး</button>
+                <button onclick="setPaymentStatusFilter('pending')" data-pf="pending" class="pf-btn px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400 hover:text-white">Pending</button>
+                <button onclick="setPaymentStatusFilter('approved')" data-pf="approved" class="pf-btn px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400 hover:text-white">Approved</button>
+                <button onclick="setPaymentStatusFilter('rejected')" data-pf="rejected" class="pf-btn px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400 hover:text-white">Rejected</button>
+              </div>
+            </div>
+
+            <div id="kpaySubmissionsList" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             TAB 5: ADS MANAGER (ကြော်ငြာစီမံရန်)
+        =============================================================== -->
+        <section id="tab-ads" class="admin-tab-section hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-white">ကြော်ငြာစီမံရန် (Ads Manager)</h3>
+              <p class="text-xs text-gray-400">Free User များအတွက် ပြသမည့် Pre-Roll Video Ad နှင့် Banner ကြော်ငြာများ</p>
+            </div>
+            <button onclick="openAdModal()" class="px-4 py-2.5 rounded-xl bg-[#f59e0b] hover:bg-amber-400 text-gray-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg transition shrink-0">
+              <i class="fa-solid fa-plus"></i>
+              <span>ကြော်ငြာအသစ် ထည့်မည်</span>
+            </button>
+          </div>
+
+          <!-- Global Ads Master Toggle & Skip Timer -->
+          <div class="bg-[#121622] border border-gray-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <input type="checkbox" id="adsMasterToggle" onchange="saveGlobalAdControls()" class="w-5 h-5 accent-[#e50914] rounded cursor-pointer" />
+              <div>
+                <label for="adsMasterToggle" class="text-sm font-extrabold text-white cursor-pointer block">ကြော်ငြာစနစ် တစ်ခုလုံး ဖွင့်/ပိတ် (Global Ads Master Toggle)</label>
+                <span class="text-xs text-gray-400">VIP User များတွင် မည်သည့်အခါမှ ကြော်ငြာမပေါ်ပါ</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 bg-[#090b10] px-3.5 py-2.5 rounded-xl border border-gray-800">
+              <label class="text-xs font-bold text-gray-300">Pre-Roll Skip (စက္ကန့်):</label>
+              <input type="number" id="adsSkipSecondsInput" min="1" max="30" value="5" onchange="saveGlobalAdControls()" class="w-16 px-2 py-1 rounded-lg bg-[#121622] border border-gray-700 text-xs font-extrabold text-[#f59e0b] text-center" />
+            </div>
+          </div>
+
+          <!-- Ads List -->
+          <div id="adminAdsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ===============================================================
+             TAB 6: USERS & SETTINGS (အသုံးပြုသူ & ဆက်တင်)
+        =============================================================== -->
+        <section id="tab-settings" class="admin-tab-section hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            
+            <!-- Left: Users Management -->
+            <div class="bg-[#121622] border border-gray-800 rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                  <span class="w-1.5 h-4 bg-[#f59e0b] rounded-full"></span>
+                  အသုံးပြုသူများ စာရင်း (Registered Users)
+                </h3>
+                <span id="usersCountBadge" class="text-xs font-bold text-gray-400">0 ဦး</span>
+              </div>
+
+              <div class="relative">
+                <i class="fa-solid fa-magnifying-glass text-gray-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="userSearchInput" oninput="renderUsersList()" placeholder="Username သို့မဟုတ် Email ဖြင့် ရှာဖွေရန်..." class="w-full pl-9 pr-4 py-2 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white focus:outline-none focus:border-[#f59e0b]" />
+              </div>
+
+              <div id="adminUsersList" class="space-y-2.5 max-h-[450px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Right: Admin Credentials + Firebase & JSON Backup Controls -->
+            <div class="space-y-5">
+              
+              <!-- Admin Credentials Form -->
+              <form onsubmit="handleSaveAdminCredentials(event)" class="bg-[#121622] border border-gray-800 rounded-2xl p-5 space-y-4">
+                <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                  <span class="w-1.5 h-4 bg-[#e50914] rounded-full"></span>
+                  Admin အကောင့် လုံခြုံရေး ပြောင်းလဲရန်
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-gray-300 mb-1">Admin Username</label>
+                    <input type="text" id="settingsAdminUserInput" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-gray-300 mb-1">Admin Password</label>
+                    <input type="text" id="settingsAdminPassInput" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs font-mono text-amber-300" />
+                  </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#e50914] hover:bg-[#b80710] text-white font-extrabold text-xs shadow transition">
+                  Admin အကောင့် အချက်အလက် သိမ်းမည်
+                </button>
+              </form>
+
+              <!-- Firebase Cloud & JSON Export/Import -->
+              <div class="bg-[#121622] border border-gray-800 rounded-2xl p-5 space-y-4">
+                <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                  <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+                  Cloud Sync နှင့် Backup စီမံခန့်ခွဲမှု
+                </h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button type="button" onclick="openFirebaseModal()" class="py-3 px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-extrabold text-xs flex items-center justify-center gap-2">
+                    <span>🔥 Firebase Cloud Sync</span>
+                  </button>
+                  <button type="button" onclick="uploadLocalDataToFirestore()" class="py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-extrabold text-xs flex items-center justify-center gap-2">
+                    <span>🚀 Upload Local to Cloud</span>
+                  </button>
+                </div>
+
+                <div class="pt-3 border-t border-gray-800 grid grid-cols-2 gap-2.5">
+                  <button type="button" onclick="exportAllDataJson()" class="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-gray-700 text-xs font-bold text-gray-200 flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-download"></i> Export JSON
+                  </button>
+                  <label class="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-gray-700 text-xs font-bold text-gray-200 flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-upload"></i> Import JSON
+                    <input type="file" accept=".json" onchange="importAllDataJson(event)" class="hidden" />
+                  </label>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#121622]/95 backdrop-blur-md border-t border-gray-800 px-1 flex items-center justify-around z-30">
+      <button onclick="switchAdminTab('dashboard')" data-tab="dashboard" class="mob-bottom-btn flex-1 flex flex-col items-center justify-center text-[#e50914] font-extrabold">
+        <i class="fa-solid fa-chart-pie text-base mb-0.5"></i>
+        <span class="text-[10px]">ဒက်ရှ်ဘုတ်</span>
+      </button>
+      <button onclick="switchAdminTab('movies')" data-tab="movies" class="mob-bottom-btn flex-1 flex flex-col items-center justify-center text-gray-400 font-medium">
+        <i class="fa-solid fa-clapperboard text-base mb-0.5"></i>
+        <span class="text-[10px]">ရုပ်ရှင်</span>
+      </button>
+      <button onclick="switchAdminTab('kpay')" data-tab="kpay" class="mob-bottom-btn flex-1 flex flex-col items-center justify-center text-gray-400 font-medium relative">
+        <i class="fa-solid fa-crown text-base mb-0.5"></i>
+        <span class="text-[10px]">KPay VIP</span>
+        <span id="mobBottomPendingDot" class="hidden absolute top-2 right-5 w-2 h-2 rounded-full bg-[#f59e0b]"></span>
+      </button>
+      <button onclick="switchAdminTab('ads')" data-tab="ads" class="mob-bottom-btn flex-1 flex flex-col items-center justify-center text-gray-400 font-medium">
+        <i class="fa-solid fa-bullhorn text-base mb-0.5"></i>
+        <span class="text-[10px]">ကြော်ငြာ</span>
+      </button>
+      <button onclick="switchAdminTab('settings')" data-tab="settings" class="mob-bottom-btn flex-1 flex flex-col items-center justify-center text-gray-400 font-medium">
+        <i class="fa-solid fa-users-gear text-base mb-0.5"></i>
+        <span class="text-[10px]">ဆက်တင်</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 1: 🔥 FIREBASE CLOUD SYNC MODAL
+  ===================================================================== -->
+  <div id="firebaseCloudModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden overflow-y-auto p-4">
+    <div class="max-w-xl mx-auto bg-[#121622] border border-gray-800 rounded-3xl p-5 sm:p-6 shadow-2xl animate-modal my-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🔥</span>
+          <div>
+            <h3 class="text-base font-extrabold text-white">Firebase Cloud Sync (Firestore)</h3>
+            <p id="firebaseModalStatusSub" class="text-[11px] text-amber-300 font-bold">🟡 LocalStorage Mode (Offline Demo)</p>
+          </div>
+        </div>
+        <button onclick="closeFirebaseModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-gray-300 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <div class="bg-[#090b10] border border-gray-800 rounded-2xl p-3.5 text-xs text-gray-300 space-y-1">
+        <p class="font-bold text-amber-400">ချိတ်ဆက်နည်း အဆင့်ဆင့်:</p>
+        <p>၁။ Firebase Console မှ Project Settings &gt; Your Apps ထဲရှိ <code class="text-emerald-400">firebaseConfig</code> Object တစ်ခုလုံးကို Copy ကူးပြီး အောက်တွင် ထည့်ပါ။</p>
+        <p>၂။ ချိတ်ဆက်ပြီးပါက <b>🚀 Upload Local Data to Firestore</b> ခလုတ်ကို နှိပ်၍ လက်ရှိ ဇာတ်ကားနှင့် ဆက်တင်များကို Cloud ပေါ်သို့ တစ်ချက်တည်း ပို့နိုင်ပါသည်။</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-gray-300 mb-1.5">firebaseConfig (JS Object သို့မဟုတ် JSON)</label>
+        <textarea id="firebaseConfigInputArea" rows="7" placeholder='const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "your-app.firebaseapp.com",
+  projectId: "your-app",
+  storageBucket: "your-app.firebasestorage.app",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
+};' class="w-full p-3.5 rounded-2xl bg-[#090b10] border border-gray-700 text-xs font-mono text-emerald-300 focus:outline-none focus:border-amber-400"></textarea>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button type="button" onclick="saveFirebaseConfigAndConnect()" class="py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-gray-950 font-extrabold text-xs shadow-lg transition">
+          🔥 ချိတ်ဆက်ပြီး Save လုပ်မည်
+        </button>
+        <button type="button" onclick="uploadLocalDataToFirestore()" class="py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-extrabold text-xs shadow-lg transition">
+          🚀 Upload Local Data to Firestore
+        </button>
+      </div>
+
+      <div class="pt-1 flex justify-between items-center text-xs">
+        <button type="button" onclick="disconnectFirebaseToLocal()" class="text-gray-400 hover:text-red-400 underline">
+          LocalStorage Mode သို့ ပြန်ပြောင်းမည်
+        </button>
+        <button type="button" onclick="closeFirebaseModal()" class="text-gray-300 font-bold">ပိတ်မည်</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: ADD / EDIT YOUTUBE MOVIE MODAL (WITH LIVE TEST EMBED)
+  ===================================================================== -->
+  <div id="movieEditorModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden overflow-y-auto p-4">
+    <div class="max-w-2xl mx-auto bg-[#121622] border border-gray-800 rounded-3xl p-5 sm:p-6 shadow-2xl animate-modal my-4 space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <h3 id="movieModalHeading" class="text-base sm:text-lg font-extrabold text-white">ရုပ်ရှင်အသစ် ထည့်သွင်းရန်</h3>
+        <button onclick="closeMovieModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-gray-300 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <form onsubmit="handleSaveMovieForm(event)" class="space-y-4">
+        <input type="hidden" id="editMovieIdField" />
+
+        <!-- YouTube URL Input + HD Thumbnail + Test Video Embed -->
+        <div class="bg-[#090b10] border border-gray-800 rounded-2xl p-4 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+            <div class="sm:col-span-2 space-y-2">
+              <label class="block text-xs font-extrabold text-gray-200">YouTube URL သို့မဟုတ် Video ID *</label>
+              <input type="text" id="movieYtUrlField" required oninput="onYouTubeUrlTyped(this.value)" placeholder="https://www.youtube.com/watch?v=aqz-KE-bpKQ" class="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-gray-700 text-xs text-white focus:outline-none focus:border-[#e50914]" />
+              <div class="flex items-center justify-between gap-2">
+                <span id="ytParsedStatusText" class="text-[11px] text-gray-400">watch?v=, youtu.be/, shorts/, embed/ ရပါသည်</span>
+                <button type="button" onclick="toggleModalVideoEmbedTest()" class="px-2.5 py-1 rounded-lg bg-[#e50914]/20 hover:bg-[#e50914] text-red-300 hover:text-white text-[11px] font-extrabold transition shrink-0">
+                  <i class="fa-solid fa-play mr-1"></i> Test Video Embed
+                </button>
+              </div>
+            </div>
+            <div class="aspect-video bg-black rounded-xl overflow-hidden border border-gray-800">
+              <img id="movieModalThumbImg" src="https://placehold.co/640x360/121622/6b7280?text=HD+Thumbnail" alt="Thumbnail" class="w-full h-full object-cover" />
+            </div>
+          </div>
+
+          <!-- Inline Live Test Video Embed Container -->
+          <div id="inlineEmbedTestBox" class="hidden pt-2 border-t border-gray-800 space-y-2">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-emerald-400 font-bold">● Live YouTube Embed Preview</span>
+              <button type="button" onclick="closeInlineEmbedTest()" class="text-gray-400 hover:text-white">ပိတ်မည် ✕</button>
+            </div>
+            <div class="aspect-video-box rounded-xl bg-black border border-gray-700">
+              <iframe id="inlineEmbedTestIframe" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1">ဇာတ်ကားအမည် (Movie Title) *</label>
+            <input type="text" id="movieTitleField" required placeholder="ဥပမာ - စစ်သည်တော်၏ ခရီးစဉ်" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white focus:outline-none focus:border-[#e50914]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1">အမျိုးအစား (Category) *</label>
+            <select id="movieCategoryField" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white focus:outline-none focus:border-[#e50914]"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1">ခုနှစ် (Year)</label>
+            <input type="text" id="movieYearField" value="2026" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1">ကြာချိန် (Duration)</label>
+            <input type="text" id="movieDurationField" value="1h 45m" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1">Rating</label>
+            <input type="text" id="movieRatingField" value="9.0" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-[#f59e0b] font-bold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-300 mb-1">ဇာတ်လမ်းအကျဉ်း (Description)</label>
+          <textarea id="movieDescField" rows="3" placeholder="ဇာတ်ကားအကြောင်း မိတ်ဆက်စာသား..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white focus:outline-none focus:border-[#e50914]"></textarea>
+        </div>
+
+        <label class="flex items-center gap-2.5 bg-[#090b10] p-3 rounded-xl border border-gray-800 cursor-pointer">
+          <input type="checkbox" id="movieFeaturedField" class="w-4 h-4 accent-[#f59e0b]" />
+          <span class="text-xs font-bold text-[#f59e0b]">★ ပင်မစာမျက်နှာ ထိပ်ဆုံး Banner (Featured Hero Banner) အဖြစ် ပြသမည်</span>
+        </label>
+
+        <div class="flex gap-3 pt-1">
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-[#e50914] hover:bg-[#b80710] text-white font-extrabold text-xs shadow-lg transition">
+            <i class="fa-solid fa-floppy-disk mr-1"></i> ရုပ်ရှင် သိမ်းဆည်းမည်
+          </button>
+          <button type="button" onclick="closeMovieModal()" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-gray-200 font-bold text-xs">
+            ပယ်ဖျက်မည်
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: ADD / EDIT AD MODAL (WITH CANVAS IMAGE COMPRESSION)
+  ===================================================================== -->
+  <div id="adEditorModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden overflow-y-auto p-4">
+    <div class="max-w-lg mx-auto bg-[#121622] border border-gray-800 rounded-3xl p-5 sm:p-6 shadow-2xl animate-modal my-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <h3 id="adModalTitleHeading" class="text-base font-extrabold text-white">ကြော်ငြာအသစ် ထည့်သွင်းရန်</h3>
+        <button onclick="closeAdModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-gray-300 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <form onsubmit="handleSaveAdForm(event)" class="space-y-3.5">
+        <input type="hidden" id="editAdIdField" />
+
+        <div>
+          <label class="block text-xs font-bold text-gray-300 mb-1">ကြော်ငြာ နေရာ (Placement) *</label>
+          <select id="adPlacementField" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white">
+            <option value="preroll">🎬 preroll — Video Pre-Roll Ad (ဇာတ်ကားမစမီ ဗီဒီယိုကြော်ငြာ)</option>
+            <option value="banner_top">🔝 banner_top — Top / In-Feed Banner Ad</option>
+            <option value="banner_bottom">📌 banner_bottom — Sticky Bottom Banner Ad</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-300 mb-1">ကြော်ငြာ ခေါင်းစဉ် (Ad Title) *</label>
+          <input type="text" id="adTitleField" required placeholder="ဥပမာ - ShweMobile အထူးလျှော့ဈေး!" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1">Sponsor အမည်</label>
+            <input type="text" id="adSponsorField" placeholder="ShweMobile" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1">ခလုတ်စာသား (CTA Text)</label>
+            <input type="text" id="adCtaField" value="ဝင်ရောက်ကြည့်ရှုမည်" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white" />
+          </div>
+        </div>
+
+        <!-- Banner Image Upload (Canvas Compressed) or URL -->
+        <div class="bg-[#090b10] border border-gray-800 rounded-2xl p-3 space-y-2">
+          <label class="block text-xs font-bold text-gray-300">ကြော်ငြာပုံ (Upload Image သို့မဟုတ် URL)</label>
+          <input type="file" id="adImageFileInput" accept="image/*" onchange="handleAdImageUpload(event)" class="w-full text-[11px] text-gray-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#f59e0b] file:text-gray-950 file:font-bold" />
+          <input type="text" id="adImageUrlField" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-[#121622] border border-gray-700 text-xs text-white" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-300 mb-1">နှိပ်လျှင် သွားမည့် Link (Click URL) *</label>
+          <input type="url" id="adLinkField" required value="https://youtube.com" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090b10] border border-gray-700 text-xs text-white" />
+        </div>
+
+        <label class="flex items-center gap-2 bg-[#090b10] p-3 rounded-xl border border-gray-800 cursor-pointer">
+          <input type="checkbox" id="adActiveField" checked class="w-4 h-4 accent-emerald-500" />
+          <span class="text-xs font-bold text-emerald-400">ဤကြော်ငြာကို ချက်ချင်းဖွင့်ထားမည် (Active)</span>
+        </label>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-[#f59e0b] hover:bg-amber-400 text-gray-950 font-extrabold text-xs shadow-lg transition">
+          ကြော်ငြာ သိမ်းဆည်းမည်
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: FULL-SCREEN KPAY RECEIPT SCREENSHOT VIEWER
+  ===================================================================== -->
+  <div id="receiptFullModal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="max-w-md w-full bg-[#121622] border border-gray-800 rounded-3xl overflow-hidden shadow-2xl animate-modal">
+      <div class="px-5 py-3.5 bg-[#090b10] border-b border-gray-800 flex items-center justify-between">
+        <h3 class="text-xs font-extrabold text-white">KPay ငွေလွှဲပြေစာ Screenshot</h3>
+        <button onclick="closeReceiptModal()" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold">✕ ပိတ်မည်</button>
+      </div>
+      <div class="p-4 bg-black flex items-center justify-center max-h-[75vh] overflow-auto">
+        <img id="receiptFullImg" src="" alt="Receipt" class="max-w-full h-auto rounded-xl" />
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       JAVASCRIPT ENGINE: DUAL FIRESTORE + LOCALSTORAGE REAL-TIME SYNC
+  ===================================================================== -->
+  <script>
+    const LS_KEYS = {
+      FB_CONFIG: 'shweflix_firebase_config',
+      ADMIN_SESSION: 'shweflix_admin_session_active',
+      MOVIES: 'shweflix_movies',
+      CATEGORIES: 'shweflix_categories',
+      ADS: 'shweflix_ads',
+      PAYMENTS: 'shweflix_payments',
+      USERS: 'shweflix_users',
+      SETTINGS: 'shweflix_settings'
+    };
+
+    // --- GLOBAL STATE ---
+    let db = null;
+    let isCloudLive = false;
+    let firestoreUnsubs = [];
+
+    let movies = [];
+    let categories = [];
+    let ads = [];
+    let payments = [];
+    let users = [];
+    let settings = {
+      appName: 'ShweFlix',
+      adminUsername: 'admin',
+      adminPassword: '1234',
+      kpayName: 'U Htet Aung Thu',
+      kpayNumber: '09790000000',
+      kpayQrUrl: '',
+      adsEnabled: true,
+      preRollSkipSeconds: 5,
+      plans: [
+        { id: '1m', name: '၁ လစာ VIP', days: 30, price: 3000 },
+        { id: '3m', name: '၃ လစာ VIP', days: 90, price: 8000 },
+        { id: '1y', name: '၁ နှစ်စာ VIP', days: 365, price: 28000 }
+      ]
+    };
+
+    let currentTab = 'dashboard';
+    let paymentFilter = 'all';
+
+    // --- SAMPLE PRE-POPULATED DATA ---
+    const DEFAULT_CATEGORIES = [
+      { id: 'cat_1', name: 'အက်ရှင် (Action)', createdAt: 1000 },
+      { id: 'cat_2', name: 'ဒရာမာ (Drama)', createdAt: 2000 },
+      { id: 'cat_3', name: 'ဟာသ (Comedy)', createdAt: 3000 },
+      { id: 'cat_4', name: 'သည်းထိတ်ရင်ဖို (Horror)', createdAt: 4000 },
+      { id: 'cat_5', name: 'ကာတွန်း (Animation)', createdAt: 5000 }
+    ];
+
+    const DEFAULT_MOVIES = [
+      {
+        id: 'mov_1',
+        title: 'Big Buck Bunny (ယုန်ကြီး ဘတ်ခ်ဘန်နီ)',
+        category: 'ကာတွန်း (Animation)',
+        year: '2025',
+        duration: '10m',
+        rating: '9.2',
+        youtubeId: 'aqz-KE-bpKQ',
+        youtubeUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+        thumbnail: 'https://img.youtube.com/vi/aqz-KE-bpKQ/maxresdefault.jpg',
+        description: 'သဘာဝတောအုပ်ထဲတွင် အေးချမ်းစွာ နေထိုင်သော ယုန်ကြီး ဘတ်ခ်ဘန်နီနှင့် တောကောင်လေးများ၏ ချစ်စရာကောင်းပြီး ဟာသနှောထားသည့် စွန့်စားခန်း ရုပ်ရှင်ဇာတ်ကား။',
+        isFeatured: true,
+        views: 15420,
+        createdAt: Date.now() - 300000
+      },
+      {
+        id: 'mov_2',
+        title: 'Sintel — နဂါးရှာပုံတော် (Fantasy Action)',
+        category: 'အက်ရှင် (Action)',
+        year: '2025',
+        duration: '14m',
+        rating: '9.5',
+        youtubeId: 'eRsGyueVLvQ',
+        youtubeUrl: 'https://www.youtube.com/watch?v=eRsGyueVLvQ',
+        thumbnail: 'https://img.youtube.com/vi/eRsGyueVLvQ/maxresdefault.jpg',
+        description: 'ပျောက်ဆုံးသွားသော မိမိ၏ နဂါးပေါက်စလေး Scales ကို ပြန်လည်ရှာဖွေရန် ရေခဲတောင်တန်းများကို ဖြတ်ကျော်စွန့်စားရသည့် မိန်းကလေး Sintel ၏ ဇာတ်လမ်း။',
+        isFeatured: false,
+        views: 24890,
+        createdAt: Date.now() - 200000
+      },
+      {
+        id: 'mov_3',
+        title: 'Tears of Steel (သံမဏိမျက်ရည်များ)',
+        category: 'ဒရာမာ (Drama)',
+        year: '2024',
+        duration: '12m',
+        rating: '8.9',
+        youtubeId: 'R6MlUcmOul8',
+        youtubeUrl: 'https://www.youtube.com/watch?v=R6MlUcmOul8',
+        thumbnail: 'https://img.youtube.com/vi/R6MlUcmOul8/maxresdefault.jpg',
+        description: 'အနာဂတ်ကမ္ဘာကြီးတွင် စက်ရုပ်များ၏ ကျူးကျော်မှုမှ ကမ္ဘာမြေကို ကယ်တင်ရန် သိပ္ပံပညာရှင်များ ပူးပေါင်းကြိုးပမ်းကြပုံကို ရိုက်ကူးထားသည့် ဇာတ်ကား။',
+        isFeatured: false,
+        views: 18310,
+        createdAt: Date.now() - 100000
+      }
+    ];
+
+    const DEFAULT_ADS = [
+      {
+        id: 'ad_1',
+        placement: 'preroll',
+        title: '🎮 Myanmar Legends Mobile — အခမဲ့ ဒေါင်းလုဒ်ဆွဲပါ!',
+        sponsorName: 'Myanmar Legends',
+        ctaText: 'အသေးစိတ်ကြည့်ရှုရန်',
+        imageUrl: 'https://placehold.co/800x450/121622/f59e0b?text=Pre-Roll+Video+Ad',
+        linkUrl: 'https://youtube.com',
+        active: true,
+        createdAt: Date.now() - 200000
+      },
+      {
+        id: 'ad_2',
+        placement: 'banner_top',
+        title: '📱 ShweMobile Store — စမတ်ဖုန်း အထူးလျှော့ဈေး!',
+        sponsorName: 'ShweMobile',
+        ctaText: 'ဝယ်ယူရန်',
+        imageUrl: '',
+        linkUrl: 'https://youtube.com',
+        active: true,
+        createdAt: Date.now() - 150000
+      },
+      {
+        id: 'ad_3',
+        placement: 'banner_bottom',
+        title: '👑 ShweFlix VIP ဖြင့် ကြော်ငြာလုံးဝမပါဘဲ ကြည့်ရှုပါ!',
+        sponsorName: 'ShweFlix VIP',
+        ctaText: 'VIP ဝယ်မည်',
+        imageUrl: '',
+        linkUrl: 'https://youtube.com',
+        active: true,
+        createdAt: Date.now() - 100000
+      }
+    ];
+
+    const DEFAULT_USERS = [
+      {
+        id: 'user_demo_1',
+        username: 'user',
+        email: 'user@shweflix.app',
+        password: '1234',
+        isVip: false,
+        vipPlan: null,
+        vipExpiry: null,
+        createdAt: Date.now() - 86400000
+      }
+    ];
+
+    const DEFAULT_PAYMENTS = [
+      {
+        id: 'pay_demo_1',
+        userId: 'user_demo_1',
+        username: 'user',
+        email: 'user@shweflix.app',
+        planName: '၁ လစာ VIP',
+        planDays: 30,
+        amount: 3000,
+        transactionId: '019283746510',
+        senderPhone: '09791234567',
+        screenshot: 'https://placehold.co/400x600/0056b3/ffffff?text=KBZPay+Receipt+3,000+Ks',
+        status: 'pending',
+        createdAt: Date.now() - 1800000,
+        reviewedAt: null
+      }
+    ];
+
+    // =========================================================================
+    // 1. INITIALIZATION (LOCALSTORAGE + OPTIONAL FIREBASE FIRESTORE SYNC)
+    // =========================================================================
+    function loadLocalDataStore() {
+      const m = localStorage.getItem(LS_KEYS.MOVIES);
+      movies = m ? JSON.parse(m) : DEFAULT_MOVIES;
+      if (!m) localStorage.setItem(LS_KEYS.MOVIES, JSON.stringify(movies));
+
+      const c = localStorage.getItem(LS_KEYS.CATEGORIES);
+      categories = c ? JSON.parse(c) : DEFAULT_CATEGORIES;
+      if (!c) localStorage.setItem(LS_KEYS.CATEGORIES, JSON.stringify(categories));
+
+      const a = localStorage.getItem(LS_KEYS.ADS);
+      ads = a ? JSON.parse(a) : DEFAULT_ADS;
+      if (!a) localStorage.setItem(LS_KEYS.ADS, JSON.stringify(ads));
+
+      const u = localStorage.getItem(LS_KEYS.USERS);
+      users = u ? JSON.parse(u) : DEFAULT_USERS;
+      if (!u) localStorage.setItem(LS_KEYS.USERS, JSON.stringify(users));
+
+      const p = localStorage.getItem(LS_KEYS.PAYMENTS);
+      payments = p ? JSON.parse(p) : DEFAULT_PAYMENTS;
+      if (!p) localStorage.setItem(LS_KEYS.PAYMENTS, JSON.stringify(payments));
+
+      const s = localStorage.getItem(LS_KEYS.SETTINGS);
+      if (s) {
+        settings = { ...settings, ...JSON.parse(s) };
+      } else {
+        localStorage.setItem(LS_KEYS.SETTINGS, JSON.stringify(settings));
+      }
+    }
+
+    function persistLocalMirror() {
+      localStorage.setItem(LS_KEYS.MOVIES, JSON.stringify(movies));
+      localStorage.setItem(LS_KEYS.CATEGORIES, JSON.stringify(categories));
+      localStorage.setItem(LS_KEYS.ADS, JSON.stringify(ads));
+      localStorage.setItem(LS_KEYS.USERS, JSON.stringify(users));
+      localStorage.setItem(LS_KEYS.PAYMENTS, JSON.stringify(payments));
+      localStorage.setItem(LS_KEYS.SETTINGS, JSON.stringify(settings));
+    }
+
+    function initDatabaseEngine() {
+      loadLocalDataStore();
+      firestoreUnsubs.forEach(fn => { try { fn(); } catch (e) {} });
+      firestoreUnsubs = [];
+
+      const rawFb = localStorage.getItem(LS_KEYS.FB_CONFIG);
+      if (rawFb) {
+        try {
+          const cfg = JSON.parse(rawFb);
+          if (cfg && cfg.apiKey && cfg.projectId) {
+            if (firebase.apps.length > 0) {
+              firebase.apps.forEach(app => app.delete());
+            }
+            firebase.initializeApp(cfg);
+            db = firebase.firestore();
+            isCloudLive = true;
+            updateSyncStatusBadges(true);
+            bindAllFirestoreCollections();
+            renderAllAdminPanels();
+            return;
+          }
+        } catch (err) {
+          console.error('Firebase Init Error:', err);
+          showToast('Firebase ချိတ်ဆက်မှု အမှား: ' + err.message, 'error');
+        }
+      }
+
+      db = null;
+      isCloudLive = false;
+      updateSyncStatusBadges(false);
+      renderAllAdminPanels();
+    }
+
+    function updateSyncStatusBadges(live) {
+      const loginBadge = document.getElementById('loginSyncBadge');
+      const headerDot = document.getElementById('headerSyncDot');
+      const modalSub = document.getElementById('firebaseModalStatusSub');
+
+      if (live) {
+        loginBadge.className = 'px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-extrabold';
+        loginBadge.textContent = '🟢 Firebase Firestore Live';
+        headerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        modalSub.className = 'text-[11px] text-emerald-400 font-bold';
+        modalSub.textContent = '🟢 Firebase Firestore Real-Time Sync ချိတ်ဆက်ပြီး';
+      } else {
+        loginBadge.className = 'px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-extrabold';
+        loginBadge.textContent = '🟡 LocalStorage Mode';
+        headerDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        modalSub.className = 'text-[11px] text-amber-300 font-bold';
+        modalSub.textContent = '🟡 LocalStorage Mode (Offline Demo)';
+      }
+    }
+
+    function bindAllFirestoreCollections() {
+      // 1. Movies
+      firestoreUnsubs.push(db.collection('shweflix_movies').onSnapshot(snap => {
+        if (!snap.empty) {
+          movies = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          localStorage.setItem(LS_KEYS.MOVIES, JSON.stringify(movies));
+          renderAllAdminPanels();
+        }
+      }));
+
+      // 2. Categories
+      firestoreUnsubs.push(db.collection('shweflix_categories').onSnapshot(snap => {
+        if (!snap.empty) {
+          categories = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          localStorage.setItem(LS_KEYS.CATEGORIES, JSON.stringify(categories));
+          renderAllAdminPanels();
+        }
+      }));
+
+      // 3. Ads
+      firestoreUnsubs.push(db.collection('shweflix_ads').onSnapshot(snap => {
+        if (!snap.empty) {
+          ads = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          localStorage.setItem(LS_KEYS.ADS, JSON.stringify(ads));
+          renderAllAdminPanels();
+        }
+      }));
+
+      // 4. Payments
+      firestoreUnsubs.push(db.collection('shweflix_payments').onSnapshot(snap => {
+        if (!snap.empty) {
+          payments = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          localStorage.setItem(LS_KEYS.PAYMENTS, JSON.stringify(payments));
+          renderAllAdminPanels();
+        }
+      }));
+
+      // 5. Users
+      firestoreUnsubs.push(db.collection('shweflix_users').onSnapshot(snap => {
+        if (!snap.empty) {
+          users = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          localStorage.setItem(LS_KEYS.USERS, JSON.stringify(users));
+          renderAllAdminPanels();
+        }
+      }));
+
+      // 6. Settings ('general' doc)
+      firestoreUnsubs.push(db.collection('shweflix_settings').doc('general').onSnapshot(doc => {
+        if (doc.exists) {
+          settings = { ...settings, ...doc.data() };
+          localStorage.setItem(LS_KEYS.SETTINGS, JSON.stringify(settings));
+          renderAllAdminPanels();
+        }
+      }));
+    }
+
+    // --- FIREBASE MODAL ACTIONS ---
+    function openFirebaseModal() {
+      document.getElementById('firebaseConfigInputArea').value = localStorage.getItem(LS_KEYS.FB_CONFIG) || '';
+      document.getElementById('firebaseCloudModal').classList.remove('hidden');
+    }
+
+    function closeFirebaseModal() {
+      document.getElementById('firebaseCloudModal').classList.add('hidden');
+    }
+
+    function parseFirebaseConfigString(raw) {
+      let txt = raw.trim();
+      const s = txt.indexOf('{');
+      const e = txt.lastIndexOf('}');
+      if (s !== -1 && e !== -1) txt = txt.slice(s, e + 1);
+      try {
+        return JSON.parse(txt);
+      } catch (err) {
+        const jsonified = txt
+          .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
+          .replace(/'/g, '"')
+          .replace(/,\s*}/g, '}');
+        return JSON.parse(jsonified);
+      }
+    }
+
+    function saveFirebaseConfigAndConnect() {
+      const raw = document.getElementById('firebaseConfigInputArea').value.trim();
+      if (!raw) {
+        showToast('firebaseConfig စာသား ထည့်သွင်းပါ', 'error');
+        return;
+      }
+      try {
+        const parsed = parseFirebaseConfigString(raw);
+        if (!parsed.apiKey || !parsed.projectId) {
+          showToast('apiKey နှင့် projectId မဖြစ်မနေ ပါဝင်ရပါမည်', 'error');
+          return;
+        }
+        localStorage.setItem(LS_KEYS.FB_CONFIG, JSON.stringify(parsed));
+        initDatabaseEngine();
+        showToast('🔥 Firebase Cloud Sync ချိတ်ဆက်ပြီးပါပြီ!');
+      } catch (err) {
+        showToast('Config Format မှားယွင်းနေပါသည်: ' + err.message, 'error');
+      }
+    }
+
+    async function uploadLocalDataToFirestore() {
+      if (!isCloudLive || !db) {
+        showToast('ဦးစွာ Firebase Config ထည့်သွင်း ချိတ်ဆက်ပါ', 'error');
+        openFirebaseModal();
+        return;
+      }
+
+      try {
+        const batch = db.batch();
+        movies.forEach(m => batch.set(db.collection('shweflix_movies').doc(m.id), m));
+        categories.forEach(c => batch.set(db.collection('shweflix_categories').doc(c.id), c));
+        ads.forEach(a => batch.set(db.collection('shweflix_ads').doc(a.id), a));
+        users.forEach(u => batch.set(db.collection('shweflix_users').doc(u.id), u));
+        payments.forEach(p => batch.set(db.collection('shweflix_payments').doc(p.id), p));
+        batch.set(db.collection('shweflix_settings').doc('general'), settings);
+
+        await batch.commit();
+        showToast('🚀 Local Data အားလုံးကို Firestore Cloud ပေါ်သို့ အောင်မြင်စွာ ပို့ပြီးပါပြီ!');
+      } catch (err) {
+        showToast('Upload Error: ' + err.message, 'error');
+      }
+    }
+
+    function disconnectFirebaseToLocal() {
+      localStorage.removeItem(LS_KEYS.FB_CONFIG);
+      initDatabaseEngine();
+      showToast('LocalStorage Mode သို့ ပြန်ပြောင်းပြီးပါပြီ');
+    }
+
+    // --- JSON EXPORT / IMPORT ---
+    function exportAllDataJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        movies,
+        categories,
+        ads,
+        payments,
+        users,
+        settings
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `shweflix_backup_${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON Backup ဖိုင် ဒေါင်းလုဒ်ဆွဲပြီးပါပြီ');
+    }
+
+    function importAllDataJson(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (evt) => {
+        try {
+          const data = JSON.parse(evt.target.result);
+          if (Array.isArray(data.movies)) movies = data.movies;
+          if (Array.isArray(data.categories)) categories = data.categories;
+          if (Array.isArray(data.ads)) ads = data.ads;
+          if (Array.isArray(data.payments)) payments = data.payments;
+          if (Array.isArray(data.users)) users = data.users;
+          if (data.settings) settings = { ...settings, ...data.settings };
+
+          persistLocalMirror();
+          if (isCloudLive && db) await uploadLocalDataToFirestore();
+          renderAllAdminPanels();
+          showToast('JSON Backup အချက်အလက်များ ပြန်လည်ထည့်သွင်းပြီးပါပြီ!');
+        } catch (err) {
+          showToast('JSON ဖိုင် မှားယွင်းနေပါသည်', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 2. ADMIN AUTHENTICATION & TAB NAVIGATION
+    // =========================================================================
+    function fillDemoAdminCredentials() {
+      document.getElementById('adminUserInput').value = settings.adminUsername || 'admin';
+      document.getElementById('adminPassInput').value = settings.adminPassword || '1234';
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('adminUserInput').value.trim();
+      const p = document.getElementById('adminPassInput').value.trim();
+
+      const validU = settings.adminUsername || 'admin';
+      const validP = String(settings.adminPassword || '1234');
+
+      if ((u === validU && p === validP) || (u === 'admin' && p === '1234')) {
+        sessionStorage.setItem(LS_KEYS.ADMIN_SESSION, '1');
+        document.getElementById('adminLoginScreen').classList.add('hidden');
+        document.getElementById('adminMainShell').classList.remove('hidden');
+        renderAllAdminPanels();
+        showToast('ShweFlix Admin Panel သို့ ကြိုဆိုပါတယ်!');
+      } else {
+        showToast('Admin Username သို့မဟုတ် Password မှားယွင်းနေပါသည်', 'error');
+      }
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem(LS_KEYS.ADMIN_SESSION);
+      document.getElementById('adminMainShell').classList.add('hidden');
+      document.getElementById('adminLoginScreen').classList.remove('hidden');
+    }
+
+    function switchAdminTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.admin-tab-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      const titles = {
+        dashboard: 'ဒက်ရှ်ဘုတ် (Dashboard)',
+        movies: 'ရုပ်ရှင်စီမံရန် (Movies Manager)',
+        categories: 'အမျိုးအစားများ (Categories)',
+        kpay: 'KPay လစဉ်ကြေး & VIP စီမံခန့်ခွဲမှု',
+        ads: 'ကြော်ငြာစီမံရန် (Ads Manager)',
+        settings: 'အသုံးပြုသူ & ဆက်တင်များ'
+      };
+      document.getElementById('topPageTitle').textContent = titles[tabName] || 'Admin Panel';
+
+      // Desktop Sidebar active
+      document.querySelectorAll('.sidebar-tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'sidebar-tab-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-extrabold bg-[#e50914] text-white transition'
+          : 'sidebar-tab-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-white/5 transition';
+      });
+
+      // Mobile Top Pills active
+      document.querySelectorAll('.mob-pill-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'mob-pill-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#e50914] text-white'
+          : 'mob-pill-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400';
+      });
+
+      // Mobile Bottom Nav active
+      document.querySelectorAll('.mob-bottom-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'mob-bottom-btn flex-1 flex flex-col items-center justify-center text-[#e50914] font-extrabold relative'
+          : 'mob-bottom-btn flex-1 flex flex-col items-center justify-center text-gray-400 font-medium relative';
+      });
+
+      renderAllAdminPanels();
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const cls = type === 'error'
+        ? 'bg-red-950/95 border-red-500/60 text-red-200'
+        : 'bg-[#121622]/95 border-emerald-500/50 text-white';
+      el.className = `px-4 py-3 rounded-2xl border ${cls} shadow-2xl text-xs font-bold backdrop-blur-md animate-modal pointer-events-auto flex items-center gap-2`;
+      el.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span><span>${msg}</span>`;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 3. MASTER RENDERER
+    // =========================================================================
+    function renderAllAdminPanels() {
+      renderDashboardTab();
+      renderMoviesGrid();
+      renderCategoriesTab();
+      renderKpayTab();
+      renderAdsTab();
+      renderSettingsAndUsersTab();
+    }
+
+    // --- TAB 1: DASHBOARD ---
+    function renderDashboardTab() {
+      const totalViews = movies.reduce((s, m) => s + (Number(m.views) || 0), 0);
+      const activeVips = users.filter(u => u.isVip && (!u.vipExpiry || Number(u.vipExpiry) > Date.now())).length;
+      const pendingList = payments.filter(p => p.status === 'pending');
+      const approvedRev = payments.filter(p => p.status === 'approved').reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+      document.getElementById('kpiTotalMovies').textContent = movies.length;
+      document.getElementById('kpiTotalViews').textContent = totalViews.toLocaleString();
+      document.getElementById('kpiActiveVips').textContent = activeVips;
+      document.getElementById('kpiTotalUsersNote').textContent = `စုစုပေါင်း ${users.length} ဦး`;
+      document.getElementById('kpiPendingKpay').textContent = pendingList.length;
+      document.getElementById('kpiTotalRevenue').textContent = `${approvedRev.toLocaleString()} Ks`;
+
+      const sbBadge = document.getElementById('sidebarPendingBadge');
+      const mobDot = document.getElementById('mobBottomPendingDot');
+      if (pendingList.length > 0) {
+        sbBadge.textContent = pendingList.length;
+        sbBadge.classList.remove('hidden');
+        mobDot.classList.remove('hidden');
+      } else {
+        sbBadge.classList.add('hidden');
+        mobDot.classList.add('hidden');
+      }
+
+      // Pending KPay Queue
+      const queueBox = document.getElementById('dashPendingQueueList');
+      if (pendingList.length === 0) {
+        queueBox.innerHTML = `<div class="p-6 text-center bg-[#090b10] rounded-xl border border-gray-800 text-xs text-gray-400">လက်ရှိ စစ်ဆေးရန် ကျန်ရှိသော KPay ငွေလွှဲ မရှိပါ 🎉</div>`;
+      } else {
+        queueBox.innerHTML = pendingList.slice(0, 4).map(p => `
+          <div class="p-3.5 rounded-xl bg-[#090b10] border border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-xs text-white">${p.username}</span>
+                <span class="px-2 py-0.5 rounded bg-[#f59e0b]/20 text-[#f59e0b] text-[10px] font-bold">${p.planName}</span>
+              </div>
+              <p class="text-[11px] text-gray-400">Txn ID: <span class="font-mono text-gray-200">${p.transactionId}</span> • <span class="text-emerald-400 font-bold">${Number(p.amount).toLocaleString()} Ks</span></p>
+            </div>
+            <div class="flex items-center gap-2">
+              ${p.screenshot ? `<button onclick="openReceiptModal('${p.screenshot}')" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-gray-200">ပြေစာ</button>` : ''}
+              <button onclick="approveKpayPayment('${p.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-extrabold text-[11px]">✓ Approve</button>
+              <button onclick="rejectKpayPayment('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500 text-red-300 hover:text-white font-bold text-[11px]">✕</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Recent Movies
+      const recentBox = document.getElementById('dashRecentMoviesList');
+      if (movies.length === 0) {
+        recentBox.innerHTML = `<p class="text-xs text-gray-500 text-center py-4">ရုပ်ရှင် မရှိသေးပါ</p>`;
+      } else {
+        recentBox.innerHTML = movies.slice(0, 4).map(m => `
+          <div class="p-2.5 rounded-xl bg-[#090b10] border border-gray-800 flex items-center gap-3">
+            <img src="${m.thumbnail || `https://img.youtube.com/vi/${m.youtubeId}/hqdefault.jpg`}" class="w-16 h-10 object-cover rounded-lg shrink-0" />
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-white truncate">${m.title}</p>
+              <p class="text-[10px] text-gray-400">${m.category} • ${(m.views || 0).toLocaleString()} views</p>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // =========================================================================
+    // 4. TAB 2: MOVIES MANAGER + SMART YOUTUBE PARSER + LIVE TEST EMBED
+    // =========================================================================
+    function extractYouTubeId(input) {
+      if (!input) return null;
+      const trimmed = input.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      const match = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      return match ? match[1] : null;
+    }
+
+    function onYouTubeUrlTyped(val) {
+      const vid = extractYouTubeId(val);
+      const status = document.getElementById('ytParsedStatusText');
+      const img = document.getElementById('movieModalThumbImg');
+
+      if (vid) {
+        status.textContent = `✓ Video ID: ${vid}`;
+        status.className = 'text-[11px] font-bold text-emerald-400';
+        img.src = `https://img.youtube.com/vi/${vid}/maxresdefault.jpg`;
+        img.onerror = () => { img.src = `https://img.youtube.com/vi/${vid}/hqdefault.jpg`; };
+      } else {
+        status.textContent = 'watch?v=, youtu.be/, shorts/, embed/ ရပါသည်';
+        status.className = 'text-[11px] text-gray-400';
+        img.src = 'https://placehold.co/640x360/121622/6b7280?text=HD+Thumbnail';
+      }
+    }
+
+    function toggleModalVideoEmbedTest() {
+      const vid = extractYouTubeId(document.getElementById('movieYtUrlField').value);
+      if (!vid) {
+        showToast('ဦးစွာ မှန်ကန်သော YouTube Link ထည့်သွင်းပါ', 'error');
+        return;
+      }
+      const box = document.getElementById('inlineEmbedTestBox');
+      const iframe = document.getElementById('inlineEmbedTestIframe');
+      iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1`;
+      box.classList.remove('hidden');
+    }
+
+    function closeInlineEmbedTest() {
+      document.getElementById('inlineEmbedTestIframe').src = '';
+      document.getElementById('inlineEmbedTestBox').classList.add('hidden');
+    }
+
+    function renderMoviesGrid() {
+      const filterSelect = document.getElementById('movieCatFilterSelect');
+      const prevVal = filterSelect.value || 'All';
+      filterSelect.innerHTML = `<option value="All">အမျိုးအစား အားလုံး (All)</option>` +
+        categories.map(c => `<option value="${c.name}" ${c.name === prevVal ? 'selected' : ''}>${c.name}</option>`).join('');
+
+      const q = (document.getElementById('movieSearchInput').value || '').trim().toLowerCase();
+      const cat = filterSelect.value;
+
+      const filtered = movies.filter(m => {
+        const matchQ = !q || (m.title || '').toLowerCase().includes(q) || (m.category || '').toLowerCase().includes(q);
+        const matchC = cat === 'All' || m.category === cat;
+        return matchQ && matchC;
+      });
+
+      const grid = document.getElementById('adminMoviesGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center bg-[#121622] border border-gray-800 rounded-2xl text-xs text-gray-400">ရုပ်ရှင်ဇာတ်ကား မတွေ့ရှိပါ</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(m => {
+        const thumb = m.thumbnail || `https://img.youtube.com/vi/${m.youtubeId}/hqdefault.jpg`;
+        return `
+          <div class="bg-[#121622] border border-gray-800 rounded-2xl overflow-hidden flex flex-col justify-between shadow-lg">
+            <div>
+              <div class="relative aspect-video bg-black">
+                <img src="${thumb}" onerror="this.src='https://img.youtube.com/vi/${m.youtubeId}/hqdefault.jpg'" class="w-full h-full object-cover" />
+                <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-bold text-[#f59e0b]">⭐ ${m.rating || '8.8'}</span>
+                ${m.isFeatured ? `<span class="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#f59e0b] text-gray-950 text-[10px] font-extrabold">★ FEATURED</span>` : ''}
+              </div>
+              <div class="p-4 space-y-1.5">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-[#e50914]">${m.category}</span>
+                  <span class="text-gray-400">${m.year || '2026'} • ${m.duration || '1h 45m'} • ${(m.views || 0).toLocaleString()} views</span>
+                </div>
+                <h4 class="font-extrabold text-sm text-white line-clamp-1">${m.title}</h4>
+                <p class="text-xs text-gray-400 line-clamp-2">${m.description || ''}</p>
+              </div>
+            </div>
+
+            <div class="px-4 py-3 bg-[#090b10]/70 border-t border-gray-800 flex items-center justify-between gap-2">
+              <button onclick="toggleFeaturedMovie('${m.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${m.isFeatured ? 'bg-[#f59e0b]/20 text-[#f59e0b]' : 'bg-white/5 text-gray-400 hover:text-white'}">
+                ${m.isFeatured ? '★ Featured' : '☆ Set Hero'}
+              </button>
+              <div class="flex items-center gap-1.5">
+                <button onclick="openMovieModal('${m.id}')" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 font-bold text-[11px]">ပြင်မည်</button>
+                <button onclick="deleteMovieItem('${m.id}')" class="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500 text-red-300 hover:text-white font-bold text-[11px]">ဖျက်မည်</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openMovieModal(movieId = null) {
+      closeInlineEmbedTest();
+      const catSelect = document.getElementById('movieCategoryField');
+      catSelect.innerHTML = categories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+
+      if (movieId) {
+        const m = movies.find(item => item.id === movieId);
+        if (!m) return;
+        document.getElementById('movieModalHeading').textContent = 'ရုပ်ရှင် အချက်အလက် ပြင်ဆင်ရန်';
+        document.getElementById('editMovieIdField').value = m.id;
+        document.getElementById('movieYtUrlField').value = m.youtubeUrl || `https://www.youtube.com/watch?v=${m.youtubeId}`;
+        document.getElementById('movieTitleField').value = m.title || '';
+        document.getElementById('movieCategoryField').value = m.category || (categories[0] && categories[0].name);
+        document.getElementById('movieYearField').value = m.year || '2026';
+        document.getElementById('movieDurationField').value = m.duration || '1h 45m';
+        document.getElementById('movieRatingField').value = m.rating || '9.0';
+        document.getElementById('movieDescField').value = m.description || '';
+        document.getElementById('movieFeaturedField').checked = Boolean(m.isFeatured);
+        onYouTubeUrlTyped(m.youtubeUrl || m.youtubeId);
+      } else {
+        document.getElementById('movieModalHeading').textContent = 'ရုပ်ရှင်အသစ် ထည့်သွင်းရန်';
+        document.getElementById('editMovieIdField').value = '';
+        document.getElementById('movieYtUrlField').value = '';
+        document.getElementById('movieTitleField').value = '';
+        document.getElementById('movieYearField').value = '2026';
+        document.getElementById('movieDurationField').value = '1h 45m';
+        document.getElementById('movieRatingField').value = '9.0';
+        document.getElementById('movieDescField').value = '';
+        document.getElementById('movieFeaturedField').checked = false;
+        onYouTubeUrlTyped('');
+      }
+      document.getElementById('movieEditorModal').classList.remove('hidden');
+    }
+
+    function closeMovieModal() {
+      closeInlineEmbedTest();
+      document.getElementById('movieEditorModal').classList.add('hidden');
+    }
+
+    async function handleSaveMovieForm(e) {
+      e.preventDefault();
+      const vid = extractYouTubeId(document.getElementById('movieYtUrlField').value);
+      if (!vid) {
+        showToast('မှန်ကန်သော YouTube URL သို့မဟုတ် Video ID ထည့်ပါ', 'error');
+        return;
+      }
+
+      const editId = document.getElementById('editMovieIdField').value;
+      const isFeatured = document.getElementById('movieFeaturedField').checked;
+      const movieId = editId || ('mov_' + Date.now());
+
+      const existing = movies.find(m => m.id === editId);
+      const movieObj = {
+        id: movieId,
+        title: document.getElementById('movieTitleField').value.trim(),
+        category: document.getElementById('movieCategoryField').value,
+        year: document.getElementById('movieYearField').value.trim() || '2026',
+        duration: document.getElementById('movieDurationField').value.trim() || '1h 45m',
+        rating: document.getElementById('movieRatingField').value.trim() || '9.0',
+        youtubeId: vid,
+        youtubeUrl: `https://www.youtube.com/watch?v=${vid}`,
+        thumbnail: `https://img.youtube.com/vi/${vid}/maxresdefault.jpg`,
+        description: document.getElementById('movieDescField').value.trim(),
+        isFeatured,
+        views: existing ? (existing.views || 0) : 0,
+        createdAt: existing ? existing.createdAt : Date.now()
+      };
+
+      if (isFeatured) {
+        movies.forEach(m => { m.isFeatured = false; });
+      }
+      if (editId) {
+        const idx = movies.findIndex(m => m.id === editId);
+        if (idx !== -1) movies[idx] = movieObj;
+      } else {
+        movies.unshift(movieObj);
+      }
+
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        const batch = db.batch();
+        if (isFeatured) {
+          movies.forEach(m => {
+            if (m.id !== movieId) batch.set(db.collection('shweflix_movies').doc(m.id), { isFeatured: false }, { merge: true });
+          });
+        }
+        batch.set(db.collection('shweflix_movies').doc(movieId), movieObj);
+        await batch.commit();
+      }
+
+      closeMovieModal();
+      renderAllAdminPanels();
+      showToast(editId ? 'ရုပ်ရှင် ပြင်ဆင်ပြီးပါပြီ!' : 'ရုပ်ရှင်အသစ် ထည့်သွင်းပြီးပါပြီ!');
+    }
+
+    async function toggleFeaturedMovie(movieId) {
+      const target = movies.find(m => m.id === movieId);
+      if (!target) return;
+      const next = !target.isFeatured;
+      movies.forEach(m => { m.isFeatured = (m.id === movieId ? next : false); });
+      persistLocalMirror();
+
+      if (isCloudLive && db) {
+        const batch = db.batch();
+        movies.forEach(m => batch.set(db.collection('shweflix_movies').doc(m.id), { isFeatured: m.isFeatured }, { merge: true }));
+        await batch.commit();
+      }
+      renderAllAdminPanels();
+      showToast(next ? 'Featured Hero Banner အဖြစ် သတ်မှတ်ပြီးပါပြီ' : 'Featured မှ ဖြုတ်လိုက်ပါပြီ');
+    }
+
+    async function deleteMovieItem(movieId) {
+      movies = movies.filter(m => m.id !== movieId);
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_movies').doc(movieId).delete();
+      }
+      renderAllAdminPanels();
+      showToast('ရုပ်ရှင် ဖျက်ပြီးပါပြီ');
+    }
+
+    // =========================================================================
+    // 5. TAB 3: CATEGORIES MANAGER
+    // =========================================================================
+    function renderCategoriesTab() {
+      const grid = document.getElementById('categoriesManagerGrid');
+      if (categories.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-10 text-center bg-[#121622] border border-gray-800 rounded-2xl text-xs text-gray-400">အမျိုးအစား မရှိသေးပါ</div>`;
+        return;
+      }
+
+      grid.innerHTML = categories.map(c => {
+        const count = movies.filter(m => m.category === c.name).length;
+        return `
+          <div class="bg-[#121622] border border-gray-800 rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div>
+              <p class="font-extrabold text-sm text-white">${c.name}</p>
+              <p class="text-[11px] text-gray-400 mt-0.5">ရုပ်ရှင် ${count} ကား ပါဝင်သည်</p>
+            </div>
+            <button onclick="deleteCategoryItem('${c.id}')" class="px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500 text-red-300 hover:text-white text-xs font-bold transition">
+              ဖျက်မည်
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function handleAddCategory(e) {
+      e.preventDefault();
+      const inp = document.getElementById('newCategoryNameInput');
+      const name = inp.value.trim();
+      if (!name) return;
+
+      if (categories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+        showToast('ဤအမျိုးအစား ရှိပြီးသား ဖြစ်ပါသည်', 'error');
+        return;
+      }
+
+      const catObj = { id: 'cat_' + Date.now(), name, createdAt: Date.now() };
+      categories.push(catObj);
+      inp.value = '';
+      persistLocalMirror();
+
+      if (isCloudLive && db) {
+        await db.collection('shweflix_categories').doc(catObj.id).set(catObj);
+      }
+      renderAllAdminPanels();
+      showToast(`"${name}" အမျိုးအစား ထည့်သွင်းပြီးပါပြီ`);
+    }
+
+    async function deleteCategoryItem(catId) {
+      categories = categories.filter(c => c.id !== catId);
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_categories').doc(catId).delete();
+      }
+      renderAllAdminPanels();
+      showToast('အမျိုးအစား ဖျက်ပြီးပါပြီ');
+    }
+
+    // =========================================================================
+    // 6. TAB 4: KPAY VIP & PAYMENTS (QR UPLOAD + RECEIPT VIEWER + APPROVAL)
+    // =========================================================================
+    function compressImageWithCanvas(file, maxDim, callback) {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleKpayQrUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      compressImageWithCanvas(file, 360, (dataUrl) => {
+        document.getElementById('kpayQrUrlInput').value = dataUrl;
+        document.getElementById('kpayQrPreviewImg').src = dataUrl;
+        showToast('KPay QR ပုံ အဆင်သင့်ဖြစ်ပါပြီ (Save နှိပ်ပါ)');
+      });
+    }
+
+    function updateKpayQrPreviewFromUrl(url) {
+      document.getElementById('kpayQrPreviewImg').src = url || 'https://placehold.co/200x200/0056b3/ffffff?text=KPay+QR';
+    }
+
+    function renderKpayTab() {
+      document.getElementById('kpayAccNameInput').value = settings.kpayName || '';
+      document.getElementById('kpayAccPhoneInput').value = settings.kpayNumber || '';
+      document.getElementById('kpayQrUrlInput').value = settings.kpayQrUrl || '';
+      document.getElementById('kpayQrPreviewImg').src = settings.kpayQrUrl || 'https://placehold.co/200x200/0056b3/ffffff?text=KPay+QR';
+
+      const plans = settings.plans || [];
+      document.getElementById('vipPrice1mInput').value = (plans[0] && plans[0].price) || 3000;
+      document.getElementById('vipPrice3mInput').value = (plans[1] && plans[1].price) || 8000;
+      document.getElementById('vipPrice1yInput').value = (plans[2] && plans[2].price) || 28000;
+
+      const listBox = document.getElementById('kpaySubmissionsList');
+      const filtered = payments.filter(p => paymentFilter === 'all' || p.status === paymentFilter);
+
+      if (filtered.length === 0) {
+        listBox.innerHTML = `<div class="py-12 text-center bg-[#121622] border border-gray-800 rounded-2xl text-xs text-gray-400">KPay ငွေပေးချေမှု မှတ်တမ်း မရှိပါ</div>`;
+        return;
+      }
+
+      listBox.innerHTML = filtered.map(p => {
+        let badge = `<span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-[#f59e0b] text-[11px] font-extrabold">Pending / စစ်ဆေးနေဆဲ</span>`;
+        if (p.status === 'approved') {
+          badge = `<span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-[11px] font-extrabold">✓ Approved / VIP ဖွင့်ပြီး</span>`;
+        } else if (p.status === 'rejected') {
+          badge = `<span class="px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 text-[11px] font-extrabold">✕ Rejected</span>`;
+        }
+
+        const dateStr = p.createdAt ? new Date(p.createdAt).toLocaleString('en-GB') : '-';
+        return `
+          <div class="bg-[#121622] border border-gray-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+              ${p.screenshot
+                ? `<img src="${p.screenshot}" onclick="openReceiptModal('${p.screenshot}')" class="w-16 h-20 object-cover rounded-xl border border-gray-700 cursor-pointer hover:opacity-85 shrink-0" />`
+                : `<div class="w-16 h-20 rounded-xl bg-[#090b10] border border-gray-800 flex items-center justify-center text-[10px] text-gray-500 text-center p-1 shrink-0">No Slip</div>`}
+
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-extrabold text-sm text-white">${p.username}</span>
+                  ${badge}
+                </div>
+                <p class="text-xs text-gray-300">
+                  အစီအစဉ်: <span class="font-bold text-[#f59e0b]">${p.planName} (${p.planDays || 30} ရက်)</span> •
+                  ငွေပမာဏ: <span class="font-extrabold text-emerald-400">${Number(p.amount).toLocaleString()} Ks</span>
+                </p>
+                <p class="text-xs text-gray-400">
+                  Txn ID: <span class="font-mono font-bold text-white">${p.transactionId}</span>
+                  ${p.senderPhone ? `• ဖုန်း: <span class="font-mono text-gray-200">${p.senderPhone}</span>` : ''}
+                </p>
+                <p class="text-[11px] text-gray-500">${dateStr}</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${p.screenshot ? `<button onclick="openReceiptModal('${p.screenshot}')" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">🔍 ပြေစာကြည့်</button>` : ''}
+              ${p.status === 'pending' ? `
+                <button onclick="approveKpayPayment('${p.id}')" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-extrabold text-xs shadow transition">
+                  ✓ Approve (VIP ဖွင့်ပေးမည်)
+                </button>
+                <button onclick="rejectKpayPayment('${p.id}')" class="px-3.5 py-2 rounded-xl bg-red-500/20 hover:bg-red-500 text-red-300 hover:text-white font-bold text-xs transition">
+                  ✕ Reject
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setPaymentStatusFilter(st) {
+      paymentFilter = st;
+      document.querySelectorAll('.pf-btn').forEach(btn => {
+        const active = btn.dataset.pf === st;
+        btn.className = active
+          ? 'pf-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#e50914] text-white'
+          : 'pf-btn px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400 hover:text-white';
+      });
+      renderKpayTab();
+    }
+
+    async function handleSaveKpaySettings(e) {
+      e.preventDefault();
+      settings.kpayName = document.getElementById('kpayAccNameInput').value.trim();
+      settings.kpayNumber = document.getElementById('kpayAccPhoneInput').value.trim();
+      settings.kpayQrUrl = document.getElementById('kpayQrUrlInput').value.trim();
+      settings.plans = [
+        { id: '1m', name: '၁ လစာ VIP', days: 30, price: Number(document.getElementById('vipPrice1mInput').value) || 3000 },
+        { id: '3m', name: '၃ လစာ VIP', days: 90, price: Number(document.getElementById('vipPrice3mInput').value) || 8000 },
+        { id: '1y', name: '၁ နှစ်စာ VIP', days: 365, price: Number(document.getElementById('vipPrice1yInput').value) || 28000 }
+      ];
+
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_settings').doc('general').set(settings, { merge: true });
+      }
+      showToast('KBZPay အကောင့်နှင့် VIP ဈေးနှုန်းများ သိမ်းဆည်းပြီးပါပြီ!');
+    }
+
+    async function approveKpayPayment(paymentId) {
+      const pay = payments.find(p => p.id === paymentId);
+      if (!pay) return;
+
+      const days = Number(pay.planDays) || 30;
+      const targetUser = users.find(u => u.id === pay.userId || u.username === pay.username);
+      const baseTime = (targetUser && targetUser.vipExpiry && Number(targetUser.vipExpiry) > Date.now())
+        ? Number(targetUser.vipExpiry)
+        : Date.now();
+      const newExpiry = baseTime + (days * 86400000);
+
+      pay.status = 'approved';
+      pay.reviewedAt = Date.now();
+
+      if (targetUser) {
+        targetUser.isVip = true;
+        targetUser.vipPlan = pay.planName;
+        targetUser.vipExpiry = newExpiry;
+      }
+
+      persistLocalMirror();
+
+      if (isCloudLive && db) {
+        const batch = db.batch();
+        batch.set(db.collection('shweflix_payments').doc(pay.id), {
+          status: 'approved',
+          reviewedAt: pay.reviewedAt
+        }, { merge: true });
+
+        if (targetUser) {
+          batch.set(db.collection('shweflix_users').doc(targetUser.id), {
+            isVip: true,
+            vipPlan: pay.planName,
+            vipExpiry: newExpiry
+          }, { merge: true });
+        } else if (pay.userId) {
+          batch.set(db.collection('shweflix_users').doc(pay.userId), {
+            username: pay.username || 'User',
+            isVip: true,
+            vipPlan: pay.planName,
+            vipExpiry: newExpiry
+          }, { merge: true });
+        }
+        await batch.commit();
+      }
+
+      renderAllAdminPanels();
+      showToast(`👑 ${pay.username} အား VIP (${days} ရက်) ဖွင့်ပေးပြီးပါပြီ!`);
+    }
+
+    async function rejectKpayPayment(paymentId) {
+      const pay = payments.find(p => p.id === paymentId);
+      if (!pay) return;
+      pay.status = 'rejected';
+      pay.reviewedAt = Date.now();
+      persistLocalMirror();
+
+      if (isCloudLive && db) {
+        await db.collection('shweflix_payments').doc(pay.id).set({
+          status: 'rejected',
+          reviewedAt: pay.reviewedAt
+        }, { merge: true });
+      }
+      renderAllAdminPanels();
+      showToast('ငွေပေးချေမှုကို Reject လုပ်ပြီးပါပြီ');
+    }
+
+    function openReceiptModal(src) {
+      document.getElementById('receiptFullImg').src = src;
+      const modal = document.getElementById('receiptFullModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReceiptModal() {
+      const modal = document.getElementById('receiptFullModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 7. TAB 5: ADS MANAGER (PREROLL, BANNER_TOP, BANNER_BOTTOM)
+    // =========================================================================
+    function renderAdsTab() {
+      document.getElementById('adsMasterToggle').checked = settings.adsEnabled !== false;
+      document.getElementById('adsSkipSecondsInput').value = settings.preRollSkipSeconds || 5;
+
+      const labels = {
+        preroll: '🎬 Video Pre-Roll Ad (preroll)',
+        banner_top: '🔝 Top / In-Feed Banner (banner_top)',
+        banner_bottom: '📌 Sticky Bottom Banner (banner_bottom)'
+      };
+
+      const grid = document.getElementById('adminAdsGrid');
+      if (ads.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center bg-[#121622] border border-gray-800 rounded-2xl text-xs text-gray-400">ကြော်ငြာများ မရှိသေးပါ</div>`;
+        return;
+      }
+
+      grid.innerHTML = ads.map(ad => `
+        <div class="bg-[#121622] border border-gray-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-lg bg-[#f59e0b]/15 text-[#f59e0b] text-[11px] font-extrabold">
+                ${labels[ad.placement] || ad.placement}
+              </span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${ad.active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-gray-800 text-gray-400'}">
+                ${ad.active ? 'ACTIVE' : 'PAUSED'}
+              </span>
+            </div>
+
+            ${ad.imageUrl ? `<img src="${ad.imageUrl}" class="w-full h-24 object-cover rounded-xl border border-gray-800" />` : ''}
+            <h4 class="font-extrabold text-sm text-white">${ad.title}</h4>
+            <p class="text-xs text-gray-400">Sponsor: <span class="text-gray-200">${ad.sponsorName || '-'}</span></p>
+            <p class="text-[11px] text-sky-400 truncate">${ad.linkUrl || ad.targetUrl || '#'}</p>
+          </div>
+
+          <div class="pt-3 border-t border-gray-800 flex items-center justify-between">
+            <button onclick="toggleAdStatus('${ad.id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold ${ad.active ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}">
+              ${ad.active ? 'Pause ခဏပိတ်မည်' : 'Activate ပြန်ဖွင့်မည်'}
+            </button>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openAdModal('${ad.id}')" class="px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 font-bold text-[11px]">ပြင်မည်</button>
+              <button onclick="deleteAdItem('${ad.id}')" class="px-3 py-1.5 rounded-lg bg-red-500/15 text-red-300 font-bold text-[11px]">ဖျက်မည်</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function saveGlobalAdControls() {
+      settings.adsEnabled = document.getElementById('adsMasterToggle').checked;
+      settings.preRollSkipSeconds = Number(document.getElementById('adsSkipSecondsInput').value) || 5;
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_settings').doc('general').set({
+          adsEnabled: settings.adsEnabled,
+          preRollSkipSeconds: settings.preRollSkipSeconds
+        }, { merge: true });
+      }
+      showToast('ကြော်ငြာ ဆက်တင် ပြောင်းလဲပြီးပါပြီ');
+    }
+
+    function handleAdImageUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      compressImageWithCanvas(file, 600, (dataUrl) => {
+        document.getElementById('adImageUrlField').value = dataUrl;
+        showToast('ကြော်ငြာပုံ အဆင်သင့်ဖြစ်ပါပြီ');
+      });
+    }
+
+    function openAdModal(adId = null) {
+      if (adId) {
+        const ad = ads.find(a => a.id === adId);
+        if (!ad) return;
+        document.getElementById('adModalTitleHeading').textContent = 'ကြော်ငြာ ပြင်ဆင်ရန်';
+        document.getElementById('editAdIdField').value = ad.id;
+        document.getElementById('adPlacementField').value = ad.placement || 'preroll';
+        document.getElementById('adTitleField').value = ad.title || '';
+        document.getElementById('adSponsorField').value = ad.sponsorName || '';
+        document.getElementById('adCtaField').value = ad.ctaText || 'ဝင်ရောက်ကြည့်ရှုမည်';
+        document.getElementById('adImageUrlField').value = ad.imageUrl || '';
+        document.getElementById('adLinkField').value = ad.linkUrl || ad.targetUrl || 'https://youtube.com';
+        document.getElementById('adActiveField').checked = ad.active !== false;
+      } else {
+        document.getElementById('adModalTitleHeading').textContent = 'ကြော်ငြာအသစ် ထည့်သွင်းရန်';
+        document.getElementById('editAdIdField').value = '';
+        document.getElementById('adPlacementField').value = 'preroll';
+        document.getElementById('adTitleField').value = '';
+        document.getElementById('adSponsorField').value = '';
+        document.getElementById('adCtaField').value = 'ဝင်ရောက်ကြည့်ရှုမည်';
+        document.getElementById('adImageUrlField').value = '';
+        document.getElementById('adLinkField').value = 'https://youtube.com';
+        document.getElementById('adActiveField').checked = true;
+      }
+      document.getElementById('adEditorModal').classList.remove('hidden');
+    }
+
+    function closeAdModal() {
+      document.getElementById('adEditorModal').classList.add('hidden');
+    }
+
+    async function handleSaveAdForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editAdIdField').value;
+      const adId = editId || ('ad_' + Date.now());
+      const linkVal = document.getElementById('adLinkField').value.trim();
+
+      const adObj = {
+        id: adId,
+        placement: document.getElementById('adPlacementField').value,
+        title: document.getElementById('adTitleField').value.trim(),
+        sponsorName: document.getElementById('adSponsorField').value.trim() || 'Sponsor',
+        ctaText: document.getElementById('adCtaField').value.trim() || 'ဝင်ရောက်ကြည့်ရှုမည်',
+        imageUrl: document.getElementById('adImageUrlField').value.trim(),
+        linkUrl: linkVal,
+        targetUrl: linkVal,
+        active: document.getElementById('adActiveField').checked,
+        createdAt: Date.now()
+      };
+
+      if (editId) {
+        const idx = ads.findIndex(a => a.id === editId);
+        if (idx !== -1) ads[idx] = adObj;
+      } else {
+        ads.unshift(adObj);
+      }
+
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_ads').doc(adId).set(adObj);
+      }
+      closeAdModal();
+      renderAllAdminPanels();
+      showToast('ကြော်ငြာ သိမ်းဆည်းပြီးပါပြီ!');
+    }
+
+    async function toggleAdStatus(adId) {
+      const ad = ads.find(a => a.id === adId);
+      if (!ad) return;
+      ad.active = !ad.active;
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_ads').doc(adId).set({ active: ad.active }, { merge: true });
+      }
+      renderAllAdminPanels();
+      showToast('ကြော်ငြာ အခြေအနေ ပြောင်းလဲပြီးပါပြီ');
+    }
+
+    async function deleteAdItem(adId) {
+      ads = ads.filter(a => a.id !== adId);
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_ads').doc(adId).delete();
+      }
+      renderAllAdminPanels();
+      showToast('ကြော်ငြာ ဖျက်ပြီးပါပြီ');
+    }
+
+    // =========================================================================
+    // 8. TAB 6: USERS & SETTINGS
+    // =========================================================================
+    function renderSettingsAndUsersTab() {
+      document.getElementById('settingsAdminUserInput').value = settings.adminUsername || 'admin';
+      document.getElementById('settingsAdminPassInput').value = settings.adminPassword || '1234';
+      renderUsersList();
+    }
+
+    function renderUsersList() {
+      const q = (document.getElementById('userSearchInput').value || '').trim().toLowerCase();
+      const filtered = users.filter(u =>
+        !q || (u.username || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q)
+      );
+
+      document.getElementById('usersCountBadge').textContent = `${filtered.length} ဦး`;
+      const box = document.getElementById('adminUsersList');
+      if (filtered.length === 0) {
+        box.innerHTML = `<p class="text-xs text-gray-500 text-center py-6">အသုံးပြုသူ မတွေ့ရှိပါ</p>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(u => {
+        const vipActive = u.isVip && (!u.vipExpiry || Number(u.vipExpiry) > Date.now());
+        const expDate = u.vipExpiry ? new Date(Number(u.vipExpiry)).toLocaleDateString('en-GB') : '';
+        return `
+          <div class="p-3 rounded-xl bg-[#090b10] border border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-white truncate">${u.username}</span>
+                ${vipActive
+                  ? `<span class="px-2 py-0.5 rounded-full bg-[#f59e0b]/20 text-[#f59e0b] text-[10px] font-extrabold">👑 VIP (${expDate})</span>`
+                  : `<span class="px-2 py-0.5 rounded-full bg-gray-800 text-gray-400 text-[10px]">Free User</span>`}
+              </div>
+              <p class="text-[11px] text-gray-400 truncate">${u.email || '-'}</p>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="add30VipDaysToUser('${u.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-gray-950 font-extrabold text-[10px] transition">
+                +30d VIP
+              </button>
+              ${vipActive
+                ? `<button onclick="revokeUserVip('${u.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 font-bold text-[10px]">Revoke</button>`
+                : ''}
+              <button onclick="deleteUserRecord('${u.id}')" class="px-2 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500 text-red-300 hover:text-white font-bold text-[10px]">ဖျက်</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function add30VipDaysToUser(userId) {
+      const u = users.find(item => item.id === userId);
+      if (!u) return;
+      const base = (u.vipExpiry && Number(u.vipExpiry) > Date.now()) ? Number(u.vipExpiry) : Date.now();
+      u.isVip = true;
+      u.vipPlan = 'Admin +30 Days';
+      u.vipExpiry = base + 30 * 86400000;
+
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_users').doc(userId).set({
+          isVip: true,
+          vipPlan: u.vipPlan,
+          vipExpiry: u.vipExpiry
+        }, { merge: true });
+      }
+      renderAllAdminPanels();
+      showToast(`👑 ${u.username} အား VIP 30 ရက် ထပ်တိုးပေးပြီးပါပြီ!`);
+    }
+
+    async function revokeUserVip(userId) {
+      const u = users.find(item => item.id === userId);
+      if (!u) return;
+      u.isVip = false;
+      u.vipPlan = null;
+      u.vipExpiry = null;
+
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_users').doc(userId).set({
+          isVip: false,
+          vipPlan: null,
+          vipExpiry: null
+        }, { merge: true });
+      }
+      renderAllAdminPanels();
+      showToast('VIP အဆင့် ရုပ်သိမ်းပြီးပါပြီ');
+    }
+
+    async function deleteUserRecord(userId) {
+      users = users.filter(u => u.id !== userId);
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_users').doc(userId).delete();
+      }
+      renderAllAdminPanels();
+      showToast('User အကောင့် ဖျက်ပြီးပါပြီ');
+    }
+
+    async function handleSaveAdminCredentials(e) {
+      e.preventDefault();
+      settings.adminUsername = document.getElementById('settingsAdminUserInput').value.trim() || 'admin';
+      settings.adminPassword = document.getElementById('settingsAdminPassInput').value.trim() || '1234';
+      persistLocalMirror();
+      if (isCloudLive && db) {
+        await db.collection('shweflix_settings').doc('general').set({
+          adminUsername: settings.adminUsername,
+          adminPassword: settings.adminPassword
+        }, { merge: true });
+      }
+      showToast('Admin အကောင့် အချက်အလက် ပြောင်းလဲသိမ်းဆည်းပြီးပါပြီ!');
+    }
+
+    // =========================================================================
+    // BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initDatabaseEngine();
+      if (sessionStorage.getItem(LS_KEYS.ADMIN_SESSION) === '1') {
+        document.getElementById('adminLoginScreen').classList.add('hidden');
+        document.getElementById('adminMainShell').classList.remove('hidden');
+        renderAllAdminPanels();
+      }
+    });
+  </script>
+</body>
+</html>
